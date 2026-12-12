@@ -1,32 +1,23 @@
-# Tech stack & deliverables
+# Deliverables
 
-Authoritative source: `project_requirements/semester_project_description.pdf`.
+Source: `project_requirements/semester_project_description.pdf`.
 
-## Tech stack — non-negotiable
+## Required
 
-**Database engine: MySQL.** The relational model must be implemented as a
-MySQL database. Write DDL in MySQL dialect (`AUTO_INCREMENT`,
-MySQL-flavored types like `VARCHAR`, `DATE`, `ENUM`, etc. — not
-Postgres/SQLite-specific syntax).
+| # | Deliverable | Where |
+|---|---|---|
+| 1 | Requirements description (numbered, like the lecture examples) | `docs/documentation.md` §1 |
+| 2 | ER model (≥ 8 entity types, ≥ 1 N:M) + design decisions | `docs/library_er_diagram.png`, §2 |
+| 3 | Relational model as MySQL DDL with correct foreign keys | `sql/01_schema.sql`, §3 |
+| 4 | ≥ 1 query: ≥ 2 tables, aggregate function, `GROUP BY` + test data | `sql/03_queries.sql`, `sql/02_seed_data.sql`, §4 |
+| 5 | Short reflection | §5 |
 
-## Required deliverables (final submission)
+## For the top grade
 
-1. Requirements description.
-2. ER model (+ explanation of special design decisions).
-3. Relational model as SQL DDL (can be its own `.sql` file), with foreign
-   keys correctly defined.
-4. At least one non-trivial SQL query: joins ≥2 tables, uses an aggregate
-   function, uses `GROUP BY`. Needs an accompanying small test dataset
-   (INSERTs) to demonstrate the query's result.
-5. A short reflection.
+Exceed the minimum, e.g.:
+- several complex relationships,
+- additional constraints (`CHECK`, `UNIQUE`, `NOT NULL`),
+- several queries or a more complex one (e.g. `HAVING`),
+- triggers.
 
-## Top-grade hints
-
-To exceed the minimum requirements:
-
-- Several complex relationships (already satisfied — see `er-model.md`,
-  multiple N:M relationships exist).
-- Additional constraints in the relational model (`CHECK`, `UNIQUE`,
-  `NOT NULL` beyond the obvious).
-- Several queries, or a more complex query (e.g. using `HAVING`).
-- Creating triggers.
+Current state: all covered (4 N:M, 19 `CHECK`s, 6 queries with 2 `HAVING`, 1 trigger + 1 view). Open: the group finalizes the reflection.
