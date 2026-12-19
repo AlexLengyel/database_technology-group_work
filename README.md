@@ -1,61 +1,56 @@
 # Library System — Database Technologies Semester Project
 
-Semester group project for the **Database Technologies** module (HS26). The
-task: design and implement a database for an administrative system in a
-chosen domain. Our topic is a **library system** — managing media (books,
-audiobooks, movies), customers, loans, contributors (authors, narrators,
-directors), publishers, subject areas, and library locations.
+MySQL database for a library administration system: media (books, audiobooks, movies), copies, customers, loans and reservations, contributors, publishers, subject areas and locations.
+Group work for Database Technologies (HS26), 30% of the module grade.
 
-The project counts for 30% of the module grade. See
-[`project_requirements/`](project_requirements) for the original brief.
+**Submission text:** [`docs/documentation.md`](docs/documentation.md) (requirements, ER model, relational model, queries, reflection).
 
-## Tech stack
+## Run
 
-- **MySQL** — the relational model is implemented as a MySQL database with
-  SQL DDL for schema creation and sample queries for analysis.
+Requires MySQL 8.0.16+.
 
-## ER model
+```bash
+mysql -u root -p < sql/01_schema.sql     # drops and recreates the database
+mysql -u root -p < sql/02_seed_data.sql
+mysql -u root -p < sql/03_queries.sql
+```
 
-The entity-relationship model below is finalized and drives the relational
-schema.
+## Formatting
 
-![Library ER diagram](docs/library_er_diagram.png)
+SQL is formatted with [SQLFluff](https://sqlfluff.com) (config: `.sqlfluff`). Before committing SQL changes:
 
-## Scope & assumptions
+```bash
+pip install sqlfluff   # once
+sqlfluff fix sql/
+sqlfluff lint sql/     # must report no violations
+```
 
-To keep the project from becoming too complex, we made these simplifications:
-
-- **Switzerland only:** addresses use 4-digit Swiss postcodes, and phone
-  numbers must be Swiss numbers in the format `+41` followed by 9 digits.
-- **ENUM / VARCHAR instead of lookup tables:** for values like language,
-  epoch, country of origin, copy format and movie resolution, a separate
-  table would be the best solution in a real system. We use an `ENUM`
-  instead, which is marked with a comment in the DDL.
-
-## Repository structure
+## Structure
 
 ```
 .
-├── AGENTS.md                 # entry point for coding agents working in this repo
-├── docs/                     # project artifacts (ER diagram)
-├── project_requirements/     # the given project brief and grading criteria
-├── skills/                   # reference docs for coding agents (model + deliverables detail)
-├── sql/                      # SQL deliverables, run in numeric order
-│   ├── 01_schema.sql         #   DDL: CREATE TABLE + constraints (+ ALTER/triggers if added)
-│   ├── 02_seed_data.sql      #   INSERT test data
-│   └── 03_queries.sql        #   analytical queries (join + aggregation + GROUP BY)
-└── README.md
+├── sql/
+│   ├── 01_schema.sql       # tables, constraints, view, trigger
+│   ├── 02_seed_data.sql    # test data
+│   └── 03_queries.sql      # analytical queries
+├── docs/
+│   ├── documentation.md    # submission text
+│   └── library_er_diagram.png
+├── project_requirements/   # brief and grading criteria
+├── skills/                 # reference docs for coding agents
+├── .sqlfluff               # SQL formatting rules
+└── AGENTS.md               # entry point for coding agents
 ```
 
-## Deliverables
+## Status
 
-- [ ] Requirements description
-- [ ] ER model
-- [ ] Relational model as SQL DDL (foreign keys defined)
-- [ ] At least one complex SQL query (join + aggregation + `GROUP BY`) with test data
-- [ ] Short reflection
+- [x] Requirements description
+- [x] ER model + design decisions
+- [x] Relational model (DDL, constraints, view, trigger)
+- [x] Queries + test data
+- [ ] Reflection (draft, group to finalize)
 
-## Contributors
+## Team
 
 - [Alex Lengyel](https://github.com/AlexLengyel)
 - [Justin Vogler](https://github.com/JustinVfhnw)
