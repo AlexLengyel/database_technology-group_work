@@ -66,7 +66,7 @@ SELECT
     m.medium_type,
     COUNT(*) AS returned_loans,
     ROUND(AVG(DATEDIFF(ls.return_date, ls.loan_date)), 1) AS avg_days_kept,
-    SUM(ls.return_date > ls.due_date) AS returned_late
+    SUM(CASE WHEN ls.return_date > ls.due_date THEN 1 ELSE 0 END) AS returned_late
 FROM v_loan_status AS ls
 INNER JOIN customer AS cu ON ls.fk_customer = cu.fk_person
 INNER JOIN user_group AS ug ON cu.fk_user_group = ug.group_id
@@ -80,7 +80,7 @@ ORDER BY ug.name, m.medium_type;
 -- Q5: Most borrowed contributors per role (HAVING).
 -- Uses the ternary relationship participation (contributor x medium x role).
 SELECT
-    CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS contributor,
+    CONCAT(p.first_name, ' ', p.last_name) AS contributor,
     r.role_name AS role,
     COUNT(DISTINCT pa.fk_medium) AS media,
     COUNT(l.loan_id) AS loans
@@ -89,7 +89,7 @@ INNER JOIN person AS p ON pa.fk_contributor = p.person_id
 INNER JOIN role AS r ON pa.fk_role = r.role_id
 INNER JOIN copy AS c ON pa.fk_medium = c.fk_medium
 INNER JOIN loan AS l ON c.copy_id = l.fk_copy AND l.loan_date <= CURRENT_DATE
-GROUP BY p.person_id, p.first_name, p.middle_name, p.last_name, r.role_name
+GROUP BY p.person_id, p.first_name, p.last_name, r.role_name
 HAVING COUNT(l.loan_id) >= 2
 ORDER BY loans DESC, contributor ASC;
 
@@ -100,8 +100,8 @@ SELECT
     CONCAT(p.first_name, ' ', p.last_name) AS customer,
     ug.name AS user_group,
     ug.max_loans,
-    SUM(ls.status IN ('Active', 'Overdue')) AS open_loans,
-    SUM(ls.status = 'Reserved') AS reservations,
+    SUM(CASE WHEN ls.status IN ('Active', 'Overdue') THEN 1 ELSE 0 END) AS open_loans,
+    SUM(CASE WHEN ls.status = 'Reserved' THEN 1 ELSE 0 END) AS reservations,
     ug.max_loans - COUNT(*) AS remaining
 FROM customer AS cu
 INNER JOIN person AS p ON cu.fk_person = p.person_id

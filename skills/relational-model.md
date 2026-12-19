@@ -31,8 +31,9 @@ Naming and style: `sql-conventions.md`.
 - **Trigger** `trg_loan_before_insert` rejects a new loan when:
   1. the customer already has `max_loans` open loans/reservations,
   2. the customer is younger than `medium.required_age` (or has no birth date),
-  3. the copy has an open loan/reservation overlapping the new period.
+  3. the copy has an open loan/reservation overlapping the new period, or an overdue (not returned) loan.
   Rules 1 and 3 skip rows inserted with a `return_date` (history).
+  The trigger runs on `INSERT` only; edits of existing loans are not checked (documented limitation).
 
 ## Scope decisions
 

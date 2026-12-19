@@ -236,6 +236,7 @@ INNER JOIN copy AS c ON l.fk_copy = c.copy_id;
 
 -- =====================================================================
 -- Trigger: business rules for new loans and reservations
+-- SIGNAL SQLSTATE '45000' rejects the insert with an error message.
 -- =====================================================================
 
 DELIMITER //
@@ -294,6 +295,7 @@ BEGIN
 
     -- 3) The copy must be free for the whole loan period
     --    (no overlap with another open loan or reservation of the same copy).
+    --    An overdue loan always blocks the copy: it has not been returned yet.
     SELECT DATE_ADD(NEW.loan_date, INTERVAL c.loan_days DAY) INTO v_new_due_date
     FROM copy AS c
     WHERE c.copy_id = NEW.fk_copy;
@@ -305,7 +307,7 @@ BEGIN
             ls.fk_copy = NEW.fk_copy
             AND ls.return_date IS NULL
             AND ls.loan_date <= v_new_due_date
-            AND ls.due_date >= NEW.loan_date
+            AND (ls.due_date >= NEW.loan_date OR ls.status = 'Overdue')
     ) THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Copy is already loaned or reserved for this period.';

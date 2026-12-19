@@ -55,6 +55,15 @@ DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
 | Trigger `trg_loan_before_insert` | Enforces requirement 10: user group limit, minimum age, no overlapping loans of a copy |
 | Scope limitation | Language, epoch, country, copy format and resolution are `ENUM`s instead of lookup tables (marked in the DDL) |
 
+**Known limitations** (deliberate, for the project scope):
+
+- The trigger checks the rules only when a loan is created. Editing an existing loan (other date, copy or customer) is not checked.
+- A reservation is a loan of one specific copy from a fixed date. There is no queue and no "next free copy of a medium". A reservation that is not picked up becomes `Active` and later `Overdue` on its own.
+- Loans entered with a return date (history) skip the loan limit and overlap checks.
+- Total specialization is not enforced: a person or medium can exist without a subtype row.
+- A copy's format is not checked against the medium type (a book could get a DVD copy).
+- New `ENUM` values need a schema change; only Swiss addresses and phone numbers are supported.
+
 ## 4. Queries and test data
 
 - **Test data:** [`sql/02_seed_data.sql`](../sql/02_seed_data.sql) — 3 libraries, 6 customers, 9 contributors, 8 media, 14 copies, 21 loans. Loan dates are relative to the current date, so returned, active, overdue and reserved loans always exist.
@@ -67,7 +76,7 @@ DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
 | Q3 | Reminder list of overdue loans | View, 6-table join |
 | Q4 | Loan duration and late returns per user group and medium type | `AVG`, `SUM`, `GROUP BY` |
 | Q5 | Most borrowed contributors per role | Ternary relationship, `GROUP BY`, `HAVING` |
-| Q6 | Remaining loan quota per customer | View, conditional `SUM`, `GROUP BY` |
+| Q6 | Remaining loan quota per customer | View, `SUM(CASE WHEN …)`, `GROUP BY` |
 
 Example result of Q2 (2026-12-12):
 
@@ -78,7 +87,7 @@ Example result of Q2 (2026-12-12):
 | Dune: Part One | Movie | 3 | 2 | 1.5 |
 | Parasite | Movie | 3 | 2 | 1.5 |
 
-**Trigger test:** these inserts are rejected as expected: a 14-year-old borrowing *Parasite* (age 16), loaning a copy that is already loaned, and a child exceeding 3 loans.
+**Trigger test:** these inserts are rejected as expected: a 14-year-old borrowing *Parasite* (age 16), loaning a copy that is already loaned or overdue, and a child exceeding 3 loans.
 
 ## 5. Reflection
 
