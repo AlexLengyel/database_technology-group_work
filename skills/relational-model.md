@@ -18,7 +18,7 @@ Naming and style: `sql-conventions.md`.
 | participates_in | `participation` | (contributor, medium, role) |
 | publishes | `publishes` | (publisher, medium) |
 | has_subject | `medium_subject` | (medium, subject_area) |
-| has_address (1:1) | `library.fk_address` | `UNIQUE` |
+| has_address (1:1) | `library_branch.fk_address` (table for entity Library; `LIBRARY` is reserved since MySQL 9.4) | `UNIQUE` |
 | 1:N relationships | FK column on the N side | |
 
 `ON DELETE CASCADE` only on the three junction tables, never on `loan` (loans are history).

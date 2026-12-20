@@ -9,7 +9,7 @@ Source: `project_requirements/semester_project_description.pdf`.
 | 1 | Requirements description (numbered, like the lecture examples) | `docs/documentation.md` §1 |
 | 2 | ER model (≥ 8 entity types, ≥ 1 N:M) + design decisions | `docs/library_er_diagram.png`, §2 |
 | 3 | Relational model as MySQL DDL with correct foreign keys | `sql/01_schema.sql`, §3 |
-| 4 | ≥ 1 query: ≥ 2 tables, aggregate function, `GROUP BY` + test data | `sql/03_queries.sql`, `sql/02_seed_data.sql`, §4 |
+| 4 | ≥ 1 query: ≥ 2 tables, aggregate function, `GROUP BY` + test data | `sql/03_queries.sql`, `sql/02_mock_data.sql`, §4 |
 | 5 | Short reflection | §5 |
 
 ## For the top grade

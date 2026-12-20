@@ -11,7 +11,7 @@ A group of Swiss public libraries needs a system to manage media, customers and 
 1. There are several **libraries**, each with a name and exactly one address.
 2. **Media** are books, audiobooks or movies (disjoint). Every medium has a title, language, epoch, publication date and minimum age. Books have an ISBN and page count, audiobooks an ISBN and runtime, movies an ISAN, runtime and resolution.
 3. A medium has one or more **subject areas** and one or more **publishers**.
-4. **Contributors** (authors, narrators, directors, translators, …) take part in media, each time in a **role**. Their country of origin is known.
+4. **Contributors** (authors, narrators, directors, translators, …) take part in media, each time in a **role**. Their country of origin can be recorded.
 5. A library owns **copies** of media. Each copy has a format and its own loan period, so lending times differ between media.
 
 **Customers and loans**
@@ -48,11 +48,12 @@ DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
 |---|---|
 | Specializations | One table per subtype; its PK is also the FK to the supertype. Disjointness via a discriminator column (`person_type`, `medium_type`) and a composite FK on (id, type) |
 | N:M relationships | Junction tables `loan`, `participation`, `publishes`, `medium_subject` |
-| 1:1 `has_address` | `library.fk_address` is `UNIQUE` |
+| Table names | `library_branch` for the entity Library: `LIBRARY` is a reserved word since MySQL 9.4 |
+| 1:1 `has_address` | `library_branch.fk_address` is `UNIQUE` |
 | Extra constraints | `CHECK`: Swiss postcode and phone number, email format, ISBN-13, age 0–18, positive loan days, pages and runtime, return date ≥ loan date. `UNIQUE`: email, ISBN, ISAN, names of user groups, roles and subject areas |
 | Deletes | `ON DELETE CASCADE` only on `participation`, `publishes`, `medium_subject`. Loans are history and are not cascaded |
 | View `v_loan_status` | Calculates the due date and status (Returned, Reserved, Active, Overdue) |
-| Trigger `trg_loan_before_insert` | Enforces requirement 10: user group limit, minimum age, no overlapping loans of a copy |
+| Trigger `trg_loan_before_insert` | Enforces requirement 10: user group limit, minimum age, no overlapping loans of a copy (an overdue copy is never free) |
 | Scope limitation | Language, epoch, country, copy format and resolution are `ENUM`s instead of lookup tables (marked in the DDL) |
 
 **Known limitations** (deliberate, for the project scope):
@@ -66,7 +67,7 @@ DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
 
 ## 4. Queries and test data
 
-- **Test data:** [`sql/02_seed_data.sql`](../sql/02_seed_data.sql) — 3 libraries, 6 customers, 9 contributors, 8 media, 14 copies, 21 loans. Loan dates are relative to the current date, so returned, active, overdue and reserved loans always exist.
+- **Test (mock) data:** [`sql/02_mock_data.sql`](../sql/02_mock_data.sql) — 3 libraries, 6 customers, 9 contributors, 8 media, 14 copies, 21 loans. Loan dates are relative to the current date, so returned, active, overdue and reserved loans always exist.
 - **Queries:** [`sql/03_queries.sql`](../sql/03_queries.sql)
 
 | # | Analysis | Techniques |
@@ -74,11 +75,11 @@ DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
 | Q1 | Loans per library and subject area | 5-table join, `COUNT`, `GROUP BY` |
 | Q2 | Popular media and loans per copy | `LEFT JOIN`, `GROUP BY`, `HAVING` |
 | Q3 | Reminder list of overdue loans | View, 6-table join |
-| Q4 | Loan duration and late returns per user group and medium type | `AVG`, `SUM`, `GROUP BY` |
+| Q4 | Loan duration and late returns per user group and medium type | `AVG`, `SUM(CASE WHEN …)`, `GROUP BY` |
 | Q5 | Most borrowed contributors per role | Ternary relationship, `GROUP BY`, `HAVING` |
 | Q6 | Remaining loan quota per customer | View, `SUM(CASE WHEN …)`, `GROUP BY` |
 
-Example result of Q2 (2026-12-12):
+Example result of Q2 (media loaned at least 3 times; many loans per copy suggests buying another copy):
 
 | title | medium_type | loans | copies | loans_per_copy |
 |---|---|---|---|---|

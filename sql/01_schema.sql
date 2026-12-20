@@ -1,10 +1,10 @@
--- DDL for the library system (MySQL 8.0.16+).
+-- DDL for the library system (MySQL 8.0.16 or newer (tested on 8.0 and 26.7)).
 -- Mirrors docs/library_er_diagram.png. Run the files in sql/ in numeric order.
 -- Re-running this file drops and recreates the whole database.
 
-DROP DATABASE IF EXISTS library;
-CREATE DATABASE library;
-USE library;
+DROP DATABASE IF EXISTS library_system;
+CREATE DATABASE library_system;
+USE library_system;
 
 
 -- =====================================================================
@@ -117,12 +117,13 @@ CREATE TABLE contributor (
     CONSTRAINT FK_contributor_person FOREIGN KEY (fk_person, person_type) REFERENCES person (person_id, person_type)
 );
 
-CREATE TABLE library (
+-- ER entity Library. Not named library: LIBRARY is a reserved word since MySQL 9.4.
+CREATE TABLE library_branch (
     library_id INTEGER NOT NULL AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     fk_address INTEGER NOT NULL UNIQUE,  -- UNIQUE makes has_address 1:1
-    CONSTRAINT PK_library PRIMARY KEY (library_id),
-    CONSTRAINT FK_library_address FOREIGN KEY (fk_address) REFERENCES address (address_id)
+    CONSTRAINT PK_library_branch PRIMARY KEY (library_id),
+    CONSTRAINT FK_library_branch_address FOREIGN KEY (fk_address) REFERENCES address (address_id)
 );
 
 CREATE TABLE copy (
@@ -138,7 +139,7 @@ CREATE TABLE copy (
     fk_library INTEGER NOT NULL,
     CONSTRAINT PK_copy PRIMARY KEY (copy_id),
     CONSTRAINT FK_copy_medium FOREIGN KEY (fk_medium) REFERENCES medium (medium_id),
-    CONSTRAINT FK_copy_library FOREIGN KEY (fk_library) REFERENCES library (library_id)
+    CONSTRAINT FK_copy_library_branch FOREIGN KEY (fk_library) REFERENCES library_branch (library_id)
 );
 
 -- A loan with a loan_date in the future is a reservation.
@@ -218,20 +219,20 @@ CREATE TABLE movie (
 
 CREATE VIEW v_loan_status AS
 SELECT
-    l.loan_id,
-    l.fk_customer,
-    l.fk_copy,
-    l.loan_date,
-    DATE_ADD(l.loan_date, INTERVAL c.loan_days DAY) AS due_date,
-    l.return_date,
+    loan.loan_id,
+    loan.fk_customer,
+    loan.fk_copy,
+    loan.loan_date,
+    DATE_ADD(loan.loan_date, INTERVAL copy.loan_days DAY) AS due_date,
+    loan.return_date,
     CASE
-        WHEN l.return_date IS NOT NULL THEN 'Returned'
-        WHEN l.loan_date > CURRENT_DATE THEN 'Reserved'
-        WHEN DATE_ADD(l.loan_date, INTERVAL c.loan_days DAY) < CURRENT_DATE THEN 'Overdue'
+        WHEN loan.return_date IS NOT NULL THEN 'Returned'
+        WHEN loan.loan_date > CURRENT_DATE THEN 'Reserved'
+        WHEN DATE_ADD(loan.loan_date, INTERVAL copy.loan_days DAY) < CURRENT_DATE THEN 'Overdue'
         ELSE 'Active'
     END AS status
-FROM loan AS l
-INNER JOIN copy AS c ON l.fk_copy = c.copy_id;
+FROM loan
+INNER JOIN copy ON loan.fk_copy = copy.copy_id;
 
 
 -- =====================================================================
@@ -241,52 +242,52 @@ INNER JOIN copy AS c ON l.fk_copy = c.copy_id;
 
 DELIMITER //
 
--- Rules RF01 and RF03 off for the trigger: NEW is the inserted row, and v_* are local variables, not columns.
+-- Rules RF01 and RF03 off for the trigger: NEW is the inserted row, and the DECLAREd names are local variables, not columns.
 -- noqa: disable=RF01,RF03
 
 CREATE TRIGGER trg_loan_before_insert
 BEFORE INSERT ON loan
 FOR EACH ROW
 BEGIN
-    DECLARE v_max_loans SMALLINT;
-    DECLARE v_open_loans INTEGER;
-    DECLARE v_required_age TINYINT;
-    DECLARE v_date_of_birth DATE;
-    DECLARE v_new_due_date DATE;
+    DECLARE group_max_loans SMALLINT;
+    DECLARE open_loan_count INTEGER;
+    DECLARE medium_min_age TINYINT;
+    DECLARE customer_birth_date DATE;
+    DECLARE new_due_date DATE;
 
     -- 1) A customer may not exceed the max_loans of their user group
     --    (open loans and reservations both count).
-    SELECT ug.max_loans INTO v_max_loans
-    FROM customer AS cu
-    INNER JOIN user_group AS ug ON cu.fk_user_group = ug.group_id
-    WHERE cu.fk_person = NEW.fk_customer;
+    SELECT user_group.max_loans INTO group_max_loans
+    FROM customer
+    INNER JOIN user_group ON customer.fk_user_group = user_group.group_id
+    WHERE customer.fk_person = NEW.fk_customer;
 
-    SELECT COUNT(*) INTO v_open_loans
-    FROM loan AS l
+    SELECT COUNT(*) INTO open_loan_count
+    FROM loan
     WHERE
-        l.fk_customer = NEW.fk_customer
-        AND l.return_date IS NULL;
+        loan.fk_customer = NEW.fk_customer
+        AND loan.return_date IS NULL;
 
-    IF NEW.return_date IS NULL AND v_open_loans >= v_max_loans THEN
+    IF NEW.return_date IS NULL AND open_loan_count >= group_max_loans THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Customer has reached the maximum number of loans of their user group.';
     END IF;
 
     -- 2) The customer must be old enough for the medium.
-    SELECT m.required_age INTO v_required_age
-    FROM copy AS c
-    INNER JOIN medium AS m ON c.fk_medium = m.medium_id
-    WHERE c.copy_id = NEW.fk_copy;
+    SELECT medium.required_age INTO medium_min_age
+    FROM copy
+    INNER JOIN medium ON copy.fk_medium = medium.medium_id
+    WHERE copy.copy_id = NEW.fk_copy;
 
-    SELECT p.date_of_birth INTO v_date_of_birth
-    FROM person AS p
-    WHERE p.person_id = NEW.fk_customer;
+    SELECT person.date_of_birth INTO customer_birth_date
+    FROM person
+    WHERE person.person_id = NEW.fk_customer;
 
     IF
-        v_required_age > 0
+        medium_min_age > 0
         AND (
-            v_date_of_birth IS NULL
-            OR TIMESTAMPDIFF(YEAR, v_date_of_birth, NEW.loan_date) < v_required_age
+            customer_birth_date IS NULL
+            OR TIMESTAMPDIFF(YEAR, customer_birth_date, NEW.loan_date) < medium_min_age
         )
     THEN
         SIGNAL SQLSTATE '45000'
@@ -296,18 +297,18 @@ BEGIN
     -- 3) The copy must be free for the whole loan period
     --    (no overlap with another open loan or reservation of the same copy).
     --    An overdue loan always blocks the copy: it has not been returned yet.
-    SELECT DATE_ADD(NEW.loan_date, INTERVAL c.loan_days DAY) INTO v_new_due_date
-    FROM copy AS c
-    WHERE c.copy_id = NEW.fk_copy;
+    SELECT DATE_ADD(NEW.loan_date, INTERVAL copy.loan_days DAY) INTO new_due_date
+    FROM copy
+    WHERE copy.copy_id = NEW.fk_copy;
 
     IF NEW.return_date IS NULL AND EXISTS (
         SELECT 1
-        FROM v_loan_status AS ls
+        FROM v_loan_status AS loan_status
         WHERE
-            ls.fk_copy = NEW.fk_copy
-            AND ls.return_date IS NULL
-            AND ls.loan_date <= v_new_due_date
-            AND (ls.due_date >= NEW.loan_date OR ls.status = 'Overdue')
+            loan_status.fk_copy = NEW.fk_copy
+            AND loan_status.return_date IS NULL
+            AND loan_status.loan_date <= new_due_date
+            AND (loan_status.due_date >= NEW.loan_date OR loan_status.status = 'Overdue')
     ) THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Copy is already loaned or reserved for this period.';

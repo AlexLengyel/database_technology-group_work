@@ -1,10 +1,10 @@
--- Test data for the library system. Run after 01_schema.sql.
+-- Mock (test) data for the library system. Run after 01_schema.sql.
 -- IDs are set explicitly so the foreign keys are easy to follow.
 -- Loan dates are relative to CURRENT_DATE, so the data always contains
 -- returned, active, overdue and reserved loans, whenever it is loaded.
 -- Narrators "Thomas Weber" and "Laura Schmid", all customers, ISBNs and ISANs are fictional.
 
-USE library;
+USE library_system;
 
 INSERT INTO user_group (group_id, name, max_loans) VALUES
     (1, 'Adult', 10),
@@ -21,7 +21,7 @@ INSERT INTO address (address_id, address_line_1, address_line_2, postcode, city)
     (7, 'Kirchgasse 2', NULL, 5000, 'Aarau'),
     (8, 'Lindenhof 4', NULL, 5400, 'Baden');
 
-INSERT INTO library (library_id, name, fk_address) VALUES
+INSERT INTO library_branch (library_id, name, fk_address) VALUES
     (1, 'Stadtbibliothek Brugg', 1),
     (2, 'Campusbibliothek Windisch', 2),
     (3, 'Stadtbibliothek Aarau', 3);

@@ -7,11 +7,11 @@ Group work for Database Technologies (HS26), 30% of the module grade.
 
 ## Run
 
-Requires MySQL 8.0.16+.
+Requires MySQL 8.0.16 or newer (tested on 8.0 and 26.7). In MySQL Workbench, open and run the three files in this order.
 
 ```bash
 mysql -u root -p < sql/01_schema.sql     # drops and recreates the database
-mysql -u root -p < sql/02_seed_data.sql
+mysql -u root -p < sql/02_mock_data.sql
 mysql -u root -p < sql/03_queries.sql
 ```
 
@@ -31,7 +31,7 @@ sqlfluff lint sql/     # must report no violations
 .
 ├── sql/
 │   ├── 01_schema.sql       # tables, constraints, view, trigger
-│   ├── 02_seed_data.sql    # test data
+│   ├── 02_mock_data.sql    # test data
 │   └── 03_queries.sql      # analytical queries
 ├── docs/
 │   ├── documentation.md    # submission text
