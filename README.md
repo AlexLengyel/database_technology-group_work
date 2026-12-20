@@ -42,14 +42,6 @@ sqlfluff lint sql/     # must report no violations
 └── AGENTS.md               # entry point for coding agents
 ```
 
-## Status
-
-- [x] Requirements description
-- [x] ER model + design decisions
-- [x] Relational model (DDL, constraints, view, trigger)
-- [x] Queries + test data
-- [ ] Reflection (draft, group to finalize)
-
 ## Team
 
 - [Alex Lengyel](https://github.com/AlexLengyel)
