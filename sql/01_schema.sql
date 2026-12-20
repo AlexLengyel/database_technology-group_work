@@ -1,4 +1,4 @@
--- DDL for the library system (MySQL 8.0.16 or newer (tested on 8.0 and 26.7)).
+-- DDL for the library system. MySQL 8.0.16 or newer; tested on 8.0 and 26.7.
 -- Mirrors docs/library_er_diagram.png. Run the files in sql/ in numeric order.
 -- Re-running this file drops and recreates the whole database.
 

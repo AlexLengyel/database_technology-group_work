@@ -1,16 +1,16 @@
 # SQL conventions
 
-Follow these in every `.sql` file (MySQL 8.0.16 or newer (tested on 8.0 and 26.7)).
+Follow these in every `.sql` file. MySQL 8.0.16 or newer; tested on 8.0 and 26.7.
 
 ## Naming
 
 | Object | Pattern | Example |
 |---|---|---|
 | Table | singular, snake_case | `user_group` |
-| Primary key column | `<table>_id`; subtypes use the FK | `copy_id`, `fk_person` |
-| Foreign key column | `fk_<referenced table>` | `fk_library` |
+| Primary key column | ER key name in snake_case; subtypes use the FK | `copy_id`, `group_id`, `fk_person` |
+| Foreign key column | `fk_<referenced ER entity>` | `fk_medium`, `fk_library` (→ `library_branch`) |
 | PK / FK constraint | `PK_<table>`, `FK_<table>_<referenced>` | `FK_copy_medium` |
-| Unique / check constraint | `UQ_<table>_<name>`, `CHK_<table>_<name>` | `UQ_person_type`, `CHK_loan_dates` |
+| Unique / check constraint | Named only as table constraints: `UQ_<table>_<column>`, `CHK_<table>_<name>`. Inline column constraints keep MySQL's default names | `UQ_person_type`, `CHK_loan_dates` |
 | View / trigger | `v_<name>`, `trg_<table>_<timing>_<event>` | `v_loan_status`, `trg_loan_before_insert` |
 | Trigger variable | descriptive, no prefix, never equal to a column name | `open_loan_count` |
 
