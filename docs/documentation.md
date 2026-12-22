@@ -48,28 +48,50 @@ The main design decisions and their rationale are described below.
 
 ## 3. Relational model
 
-DDL: [`sql/01_schema.sql`](../sql/01_schema.sql)
+The ER model was translated into a relational database implemented in MySQL. The database consists of 18 tables, including four relationship tables. Primary keys, foreign keys and additional constraints are used to represent relationships and maintain data integrity.
+
+The complete SQL DDL is provided in [`sql/01_schema.sql`](../sql/01_schema.sql).
+
+### Implementation and design decisions
 
 | Topic | Implementation |
 |---|---|
-| Specializations | One table per subtype; its PK is also the FK to the supertype. Disjointness via a discriminator column (`person_type`, `medium_type`) and a composite FK on (id, type) |
-| N:M relationships | Junction tables `loan`, `participation`, `publishes`, `medium_subject` |
-| Table names | `library_branch` for the entity Library: `LIBRARY` is a reserved word since MySQL 9.4 |
-| 1:1 `has_address` | `library_branch.fk_address` is `UNIQUE` |
-| Extra constraints | `CHECK`: Swiss postcode and phone number, email format, ISBN-13, age 0–18, positive loan days, pages and runtime, return date ≥ loan date. `UNIQUE`: email, ISBN, ISAN, names of user groups, roles and subject areas |
-| Deletes | `ON DELETE CASCADE` only on `participation`, `publishes`, `medium_subject`. Loans are history and are not cascaded |
-| View `v_loan_status` | Calculates the due date and status (Returned, Reserved, Active, Overdue) |
-| Trigger `trg_loan_before_insert` | Enforces requirement 10: user group limit, minimum age, no overlapping loans of a copy (an overdue copy is never free) |
-| Scope limitation | Language, epoch, country, copy format and resolution are `ENUM`s instead of lookup tables (marked in the DDL) |
+| Specializations | Each subtype has its own table with a primary key that references the supertype. Disjointness is enforced using discriminator columns (`person_type`, `medium_type`), `CHECK` constraints and composite foreign keys. |
+| 1:N relationships | Implemented using foreign keys on the N side of the relationship. |
+| 1:1 relationship `has_address` | A mandatory foreign key with a `UNIQUE` constraint on `library_branch.fk_address` prevents multiple libraries from referencing the same address. |
+| N:M and ternary relationships | Implemented using the relationship tables `loan`, `participation`, `publishes` and `medium_subject`. |
+| Table naming | The entity Library is implemented as `library_branch` to avoid conflicts with reserved SQL keywords. |
+| Additional constraints | The schema contains 19 `CHECK` constraints, including checks for postcode ranges, phone and email formats, ISBN-13 format, minimum age, positive loan periods, page counts, runtimes and valid return dates. |
+| Uniqueness | `UNIQUE` constraints prevent duplicate values in selected columns, including email addresses, ISBNs, ISANs and names of user groups, roles and subject areas. |
+| Referential integrity | `ON DELETE CASCADE` is used only for selected foreign keys in `participation`, `publishes` and `medium_subject`. Loan records are not deleted through cascading operations. |
+| View `v_loan_status` | Calculates the due date and determines the current loan status: Returned, Reserved, Active or Overdue. |
+| Trigger `trg_loan_before_insert` | Validates borrowing limits, minimum age and overlapping open loans or reservations when a loan is inserted, subject to the limitations described below. |
+| Attribute domains | Language, epoch, country of origin, copy format and resolution are implemented using `ENUM` values instead of separate lookup tables. |
 
-**Known limitations** (deliberate, for the project scope):
+### Mapping of relationships
 
-- The trigger checks the rules only when a loan is created. Editing an existing loan (other date, copy or customer) is not checked.
-- A reservation is a loan of one specific copy from a fixed date. There is no queue and no "next free copy of a medium". A reservation that is not picked up becomes `Active` and later `Overdue` on its own.
-- Loans entered with a return date (history) skip the loan limit and overlap checks.
-- Total specialization is not enforced: a person or medium can exist without a subtype row.
-- A copy's format is not checked against the medium type (a book could get a DVD copy).
-- New `ENUM` values need a schema change; only Swiss addresses and phone numbers are supported.
+| ER relationship | Relational table | Primary key |
+|---|---|---|
+| `loan_of` | `loan` | `loan_id` |
+| `participates_in` | `participation` | (`fk_contributor`, `fk_medium`, `fk_role`) |
+| `publishes` | `publishes` | (`fk_publisher`, `fk_medium`) |
+| `has_subject` | `medium_subject` | (`fk_medium`, `fk_subject_area`) |
+
+The surrogate primary key `loan_id` allows the same customer to borrow the same copy multiple times. Composite primary keys prevent duplicate associations in the other relationship tables.
+
+### Known limitations
+
+The following limitations clarify the scope of the current implementation:
+
+- **Loan validation:** The trigger validates newly inserted loans but does not check subsequent updates to existing loans.
+- **Reservations:** A reservation represents a future loan of a specific copy. Waiting queues and automatic allocation of the next available copy are not supported. An uncollected reservation automatically becomes Active and subsequently Overdue.
+- **Historical loans:** Loans inserted with a return date skip the borrowing limit and overlap checks. The overlap check also excludes previously returned loans.
+- **Total specialization:** Although disjointness is enforced, a person or medium can exist without a corresponding subtype record.
+- **Mandatory associations:** The database does not enforce that every medium has at least one publisher and subject area.
+- **Optional attributes:** Selected attributes allow `NULL` values, permitting incomplete person and media records.
+- **Copy formats:** Compatibility between a copy's format and its medium type is not enforced.
+- **Due date calculation:** Changing a copy's loan period also affects the calculated due dates of existing loans.
+- **Flexibility:** Adding new `ENUM` values requires a schema modification. Addresses and phone numbers are limited to Switzerland.
 
 ## 4. Queries and test data
 
