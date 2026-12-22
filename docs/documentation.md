@@ -12,14 +12,14 @@ A group of Swiss public libraries needs a system to manage media, customers and 
 2. **Media** are books, audiobooks or movies (disjoint). Every medium has a title, language, epoch, publication date and minimum age. Books have an ISBN and page count, audiobooks an ISBN and runtime, movies an ISAN, runtime and resolution.
 3. A medium has one or more **subject areas** and one or more **publishers**.
 4. **Contributors** (authors, narrators, directors, translators, …) take part in media, each time in a **role**. Their country of origin can be recorded.
-5. A library owns **copies** of media. Each copy has a format and its own loan period, so lending times differ between media.
+5. A library owns **copies** of media. Each copy has a format and its own loan period, allowing different copies of the same medium to have different loan periods.
 
 **Customers and loans**
 
 6. **Customers** have a name, date of birth, email, Swiss phone number and address. Several customers can share an address.
 7. Each customer belongs to one **user group** (e.g. Adult, Student, Child), which sets the maximum number of open loans.
-8. Customers **borrow** copies. Loan date and return date are recorded; the due date is the loan date plus the copy's loan period.
-9. Customers can **reserve** a copy for a future date.
+8. Customers **borrow** copies. The loan date is recorded when a loan is created. The actual return date is recorded when the copy is returned. The due date is calculated from the loan date and the copy's loan period.
+9. Customers can **reserve** a specific copy for a future date. A reservation is represented as a loan with a future loan date.
 10. A copy cannot be loaned twice for the same period, a customer cannot exceed the user group limit, and a customer must be old enough for the medium.
 11. **Reminders** for overdue loans, with the customer's contact data, can be created at any time.
 
