@@ -92,9 +92,20 @@ Example result of Q2 (media loaned at least 3 times; many loans per copy suggest
 
 ## 5. Reflection
 
-> **Draft — adapt with the group's own experience before submitting.**
+### Database modelling
 
-- **Scope:** `ENUM`s, Switzerland only, and no extra entities for reservations and reminders kept the model understandable. The cost: every new `ENUM` value needs a schema change, and a reservation looks like a loan entered in advance.
-- **Specializations** were harder than expected. A plain FK does not stop a person from being both customer and contributor; a discriminator with a composite FK does. Total participation is still not enforced.
-- **Trigger:** some rules depend on other rows or tables (open loans, age, loan days) and cannot be a `CHECK`. Calculating the due date in a view avoids storing inconsistent data.
-- **Next steps** with more time: lookup tables instead of `ENUM`s, overdue fees, a separate reservation entity with a queue.
+This project helped us understand how business requirements can be translated into an ER model and subsequently into a relational database. One of the main challenges was implementing specializations while maintaining data integrity. Using a discriminator column together with composite foreign keys allowed us to enforce disjointness between subtypes. However, total specialization remains a limitation of our implementation.
+
+### Data integrity and business rules
+
+The implementation showed us the importance of distinguishing between simple constraints and more complex business rules. While `CHECK` constraints and foreign keys are suitable for many validation requirements, rules such as borrowing limits, minimum age and overlapping loans require information from multiple rows or tables. We therefore implemented a trigger to validate new loans. Using a view to calculate due dates and loan statuses also reduces redundant data storage.
+
+### Design decisions and trade-offs
+
+To keep the project manageable, we deliberately limited the system to Swiss addresses and phone numbers, used `ENUM` values for selected attributes and represented reservations as future loans. Reminders are generated through a query rather than stored separately. These decisions simplified the database structure but also reduced its flexibility. For example, adding new `ENUM` values requires a schema change, and reservations do not support waiting queues.
+
+### Future improvements
+
+With more time, we would replace selected `ENUM` values with lookup tables, extend the validation of existing loans, enforce total specialization and introduce a separate reservation system with waiting queues. Additional functionality, such as overdue fees, could further improve the system.
+
+Overall, the project demonstrated how conceptual modelling, relational design, SQL queries and database constraints work together to support real-world business requirements.
