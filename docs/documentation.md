@@ -232,6 +232,17 @@ The SQL files must be executed in the following order on a MySQL server:
 
 The trigger tests can then be executed individually to verify the implemented business rules.
 
+### Final validation
+
+The final SQL implementation was validated on a freshly created MySQL database on 22 December 2026.
+
+- All three SQL scripts were executed successfully.
+- All six analytical queries were executed successfully and their results were verified.
+- All four documented trigger test cases passed.
+- The overlapping historical loans on copy 5 were corrected by moving loan 10 fifteen days earlier, preserving its original loan duration and all query results.
+
+The INSERT-only trigger remains a documented limitation and a potential future improvement.
+
 ## 5. Reflection
 
 ### Database modelling
