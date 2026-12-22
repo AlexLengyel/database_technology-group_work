@@ -95,28 +95,142 @@ The following limitations clarify the scope of the current implementation:
 
 ## 4. Queries and test data
 
-- **Test (mock) data:** [`sql/02_mock_data.sql`](../sql/02_mock_data.sql) — 3 libraries, 6 customers, 9 contributors, 8 media, 14 copies, 21 loans. Loan dates are relative to the current date, so returned, active, overdue and reserved loans always exist.
-- **Queries:** [`sql/03_queries.sql`](../sql/03_queries.sql)
+### Test data
 
-| # | Analysis | Techniques |
+The test data is provided in [`sql/02_mock_data.sql`](../sql/02_mock_data.sql).
+
+The dataset represents a small library network and includes the following records:
+
+| Record type | Quantity |
+|---|---:|
+| Libraries | 3 |
+| Customers | 6 |
+| Contributors | 9 |
+| Media | 8 |
+| Copies | 14 |
+| Loans and reservations | 21 |
+
+Loan dates are defined relative to `CURRENT_DATE`, ensuring that the dataset contains returned, active, overdue and reserved loans whenever it is loaded.
+
+The dataset also includes different media types, user groups, contributor roles, publishers and subject areas to support meaningful analyses.
+
+### SQL queries
+
+The six analytical queries are provided in [`sql/03_queries.sql`](../sql/03_queries.sql).
+
+They address practical questions that could support the administration of a public library network.
+
+| Query | Business purpose | SQL techniques |
 |---|---|---|
-| Q1 | Loans per library and subject area | 5-table join, `COUNT`, `GROUP BY` |
-| Q2 | Popular media and loans per copy | `LEFT JOIN`, `GROUP BY`, `HAVING` |
-| Q3 | Reminder list of overdue loans | View, 6-table join |
-| Q4 | Loan duration and late returns per user group and medium type | `AVG`, `SUM(CASE WHEN …)`, `GROUP BY` |
-| Q5 | Most borrowed contributors per role | Ternary relationship, `GROUP BY`, `HAVING` |
-| Q6 | Remaining loan quota per customer | View, `SUM(CASE WHEN …)`, `GROUP BY` |
+| Q1 | Analyse borrowing activity per library and subject area | Multiple joins, `COUNT`, `COUNT(DISTINCT ...)`, `GROUP BY` |
+| Q2 | Identify popular media and potential demand for additional copies | `LEFT JOIN`, `COUNT`, `GROUP BY`, `HAVING` |
+| Q3 | Generate reminders for overdue loans, including customer contact information | View, multiple joins, `DATEDIFF`, filtering |
+| Q4 | Analyse average loan duration and late returns by user group and medium type | `AVG`, `SUM`, `CASE`, `GROUP BY` |
+| Q5 | Identify frequently borrowed contributors by their role | Ternary relationship, multiple joins, `GROUP BY`, `HAVING` |
+| Q6 | Determine the remaining borrowing quota of customers with open loans or reservations | View, `SUM`, `CASE`, `COUNT`, `GROUP BY` |
 
-Example result of Q2 (media loaned at least 3 times; many loans per copy suggests buying another copy):
+The queries demonstrate aggregation across multiple tables. Q2 and Q5 additionally use `HAVING` to filter aggregated results.
 
-| title | medium_type | loans | copies | loans_per_copy |
-|---|---|---|---|---|
+### Example query result
+
+Q2 identifies media that have been borrowed at least three times, excluding future reservations. The number of loans per copy can help libraries identify media for which additional copies may be useful.
+
+| Title | Medium type | Loans | Copies | Loans per copy |
+|---|---|---:|---:|---:|
 | Dune | Book | 4 | 2 | 2.0 |
 | The Three-Body Problem | Book | 4 | 2 | 2.0 |
 | Dune: Part One | Movie | 3 | 2 | 1.5 |
 | Parasite | Movie | 3 | 2 | 1.5 |
 
-**Trigger test:** these inserts are rejected as expected: a 14-year-old borrowing *Parasite* (age 16), loaning a copy that is already loaned or overdue, and a child exceeding 3 loans.
+The results indicate that Dune and The Three-Body Problem have the highest number of loans per copy in the test dataset.
+
+### Trigger validation
+
+The trigger `trg_loan_before_insert` enforces three business rules when new loans or reservations are inserted:
+
+- Customers must not exceed the borrowing limit of their user group.
+- Customers must meet the minimum age requirement of the medium.
+- Copies must not be loaned or reserved for overlapping periods. Overdue copies remain unavailable.
+
+The following test cases can be reproduced after loading the schema and mock data. Each test is designed to trigger a specific validation rule.
+
+#### Test 1: Minimum age requirement
+
+Customer 4 belongs to the Child user group and does not meet the minimum age requirement of 16 for Parasite (copy 14), when the test is run in December 2026.
+
+```sql
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (4, 14, CURRENT_DATE);
+```
+
+Expected error:
+
+> Customer does not meet the required age for this medium.
+
+#### Test 2: Overlapping loans
+
+Copy 7 already has an active loan. Creating another loan for the same copy and an overlapping period must be rejected.
+
+```sql
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (5, 7, CURRENT_DATE);
+```
+
+Expected error:
+
+> Copy is already loaned or reserved for this period.
+
+#### Test 3: Overdue copy
+
+Copy 5 has an overdue loan and must remain unavailable until it is returned.
+
+```sql
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (5, 5, CURRENT_DATE);
+```
+
+Expected error:
+
+> Copy is already loaned or reserved for this period.
+
+#### Test 4: Borrowing limit
+
+Customer 4 belongs to the Child user group, which allows a maximum of three open loans or reservations. The mock data already contains one open loan for this customer.
+
+The following statements temporarily create two additional loans before attempting a fourth loan.
+
+```sql
+START TRANSACTION;
+
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (4, 1, CURRENT_DATE);
+
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (4, 2, CURRENT_DATE);
+
+INSERT INTO loan (fk_customer, fk_copy, loan_date)
+VALUES (4, 4, CURRENT_DATE);
+
+ROLLBACK;
+```
+
+Expected error for the third INSERT statement:
+
+> Customer has reached the maximum number of loans of their user group.
+
+The `ROLLBACK` statement removes the temporary test loans and restores the original dataset. If execution stops after the expected error, execute `ROLLBACK` separately.
+
+All three trigger validation rules use SQLSTATE `45000` to reject invalid inserts with a descriptive error message.
+
+### Reproducing the results
+
+The SQL files must be executed in the following order on a MySQL server:
+
+1. `sql/01_schema.sql` — creates the database, tables, constraints, view and trigger.
+2. `sql/02_mock_data.sql` — populates the database with test data.
+3. `sql/03_queries.sql` — executes the six analytical queries.
+
+The trigger tests can then be executed individually to verify the implemented business rules.
 
 ## 5. Reflection
 
