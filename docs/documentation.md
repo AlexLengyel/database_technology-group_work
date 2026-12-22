@@ -17,7 +17,7 @@ A group of Swiss public libraries needs a system to manage media, customers and 
 **Customers and loans**
 
 6. **Customers** have a name, date of birth, email, Swiss phone number and address. Several customers can share an address.
-7. Each customer belongs to one **user group** (e.g. Adult, Student, Child), which sets the maximum number of open loans.
+7. Each customer belongs to one **user group** (e.g. Adult, Student, Child), which sets the maximum number of open loans, including future reservations.
 8. Customers **borrow** copies. The loan date is recorded when a loan is created. The actual return date is recorded when the copy is returned. The due date is calculated from the loan date and the copy's loan period.
 9. Customers can **reserve** a specific copy for a future date. A reservation is represented as a loan with a future loan date.
 10. A copy cannot be loaned twice for the same period, a customer cannot exceed the user group limit, and a customer must be old enough for the medium.
