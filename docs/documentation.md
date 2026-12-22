@@ -29,16 +29,22 @@ Customers and contributors are both **persons** (first, middle and last name, da
 
 ![Library ER diagram](library_er_diagram.png)
 
-14 entity types (incl. subtypes), 4 N:M relationships.
+The ER model consists of 14 entity types, including subtypes, three binary many-to-many (N:M) relationships and one ternary relationship.
+
+The model uses the notation introduced in the Database Technologies lectures. Disjoint specializations are indicated by "d", while double lines represent total participation.
+
+### Design decisions
+
+The main design decisions and their rationale are described below.
 
 | Decision | Reason |
 |---|---|
-| Disjoint specializations Person → Customer / Contributor and Medium → Book / Audiobook / Movie | Shared attributes once in the supertype, specific ones in the subtype |
+| Disjoint specializations Person → Customer / Contributor and Medium → Book / Audiobook / Movie | Shared attributes are stored once in the supertype, while specific attributes are stored in the respective subtype |
 | Ternary `participates_in` (Contributor, Medium, Role) | A contributor always takes part in a medium in a specific role |
 | Loan period on `Copy`, not `Medium` | Copies of the same medium can have different loan periods |
 | `Loan_id` as key of `loan_of` | A customer can borrow the same copy several times |
-| `Due_date` derived | Calculated from loan date and loan period, so it cannot become inconsistent |
-| No reservation or reminder entity | A reservation is a future loan; reminders are a query on overdue loans. Keeps the model small |
+| `Due_date` derived | Calculated from the loan date and the copy's loan period to avoid redundant storage of the due date |
+| No separate reservation or reminder entity | Reservations are represented as future loans, while reminders are generated through a query on overdue loans. This reduces model complexity at the cost of flexibility |
 
 ## 3. Relational model
 
